@@ -2765,12 +2765,20 @@
                 ], calculate: (vals) => parseFloat(vals.plateau) - parseFloat(vals.peep),
                 interpret: (val) => val < 13 ? `ΔP = ${val.toFixed(1)} cmH₂O - Dentro da faixa protetora (< 15)` : (val <= 15 ? `ΔP = ${val.toFixed(1)} cmH₂O - Limítrofe, reavaliar` : `ΔP = ${val.toFixed(1)} cmH₂O - Elevado (> 15), risco de VILI`) },
                 
-                { id: 'mechanical_power', name: 'Mechanical Power', icon: 'fa-bolt', formula: 'MP = 0.098 × FR × VC × (PEEP + 0.5 × ΔP)', inputs: [
+                { id: 'mechanical_power_vcv', name: 'Mechanical Power', icon: 'fa-bolt', formula: 'MP = 0.098 × FR × VC × (Ppico − 0.5 × ΔP)',
+                infoNote: 'Aplicável à VCV com fluxo inspiratório constante, em ventilação passiva. ΔP = pressão de platô − PEEP total. Valores de referência são orientativos; não garantem ventilação protetora.', inputs: [
                     { id: 'rr_mp', label: 'Frequência Respiratória', type: 'number', unit: 'cpm' },
                     { id: 'vt_mp', label: 'Volume Corrente', type: 'number', unit: 'L' },
-                    { id: 'peep_mp', label: 'PEEP', type: 'number', unit: 'cmH₂O' },
-                    { id: 'dp_mp', label: 'ΔP', type: 'number', unit: 'cmH₂O' }
-                ], calculate: (vals) => 0.098 * parseFloat(vals.rr_mp) * parseFloat(vals.vt_mp) * (parseFloat(vals.peep_mp) + 0.5 * parseFloat(vals.dp_mp)),
+                    { id: 'peak_mp', label: 'Pressão de Pico', type: 'number', unit: 'cmH₂O' },
+                    { id: 'dp_mp', label: 'Driving Pressure (ΔP)', type: 'number', unit: 'cmH₂O' }
+                ], calculate: (vals) => {
+                    const fr = parseFloat(vals.rr_mp);
+                    const vc = parseFloat(vals.vt_mp);
+                    const pico = parseFloat(vals.peak_mp);
+                    const dp = parseFloat(vals.dp_mp);
+                    if (![fr, vc, pico, dp].every(Number.isFinite) || fr <= 0 || vc <= 0 || pico <= 0 || dp < 0 || dp > pico) throw new Error('Parâmetros inválidos para Mechanical Power.');
+                    return 0.098 * fr * vc * (pico - 0.5 * dp);
+                },
                 interpret: (val) => val <= 17 ? `MP = ${val.toFixed(1)} J/min - Normal (≤ 17)` : (val <= 22 ? `MP = ${val.toFixed(1)} J/min - Moderadamente elevado (18-22)` : `MP = ${val.toFixed(1)} J/min - Elevado (> 22), reavaliar parâmetros`) },
                 
                 { id: 'dp4rr', name: '4DPRR', icon: 'fa-chart-simple', formula: '4DPRR = (4 × Driving Pressure) + Frequência Respiratória', inputs: [
@@ -4504,7 +4512,7 @@
         const formulaNames = {
             meia_envergadura: 'Meia Envergadura ×2', altura_joelho: 'Altura do Joelho', tamanho_ulna: 'Tamanho da Ulna',
             ibw: 'Peso Predito', vc: 'Volume Corrente', driving_pressure: 'Driving Pressure',
-            mechanical_power: 'Mechanical Power', dp4rr: '4DPRR', ri_ratio: 'R/I Ratio',
+            mechanical_power_vcv: 'Mechanical Power', mechanical_power: 'Mechanical Power (cálculo anterior — não utilizar)', dp4rr: '4DPRR', ri_ratio: 'R/I Ratio',
             pf_ratio: 'Relação P/F', sf_ratio: 'Relação S/F', io: 'Índice de Oxigenação',
             pao2_calc: 'PAO₂ Alveolar', compliance: 'Complacência Estática', compliance_dinamica: 'Complacência Dinâmica',
             elastance: 'Elastância', resistance: 'Resistência', time_const: 'Constante de Tempo', 
@@ -4521,7 +4529,7 @@
         const categoryMap = {
             meia_envergadura: 'altura_volume', altura_joelho: 'altura_volume', tamanho_ulna: 'altura_volume',
             ibw: 'protective', vc: 'protective', driving_pressure: 'protective',
-            mechanical_power: 'protective', dp4rr: 'protective', ri_ratio: 'protective',
+            mechanical_power_vcv: 'protective', mechanical_power: 'protective', dp4rr: 'protective', ri_ratio: 'protective',
             pf_ratio: 'oxygenation', sf_ratio: 'oxygenation', io: 'oxygenation', pao2_calc: 'oxygenation',
             compliance: 'mechanics', compliance_dinamica: 'mechanics', elastance: 'mechanics', resistance: 'mechanics', time_const: 'mechanics',
             pmus: 'effort', dp_transpulmonar: 'effort', pmi: 'effort', delta_pocc: 'effort', indice_fadiga: 'effort',
